@@ -24,53 +24,30 @@ pub trait UpdateCore: BlockSizeUser {
     fn update_blocks(&mut self, blocks: &[Block<Self>]);
 }
 
-/// Sub-trait of [`BlockSizeUser`] implemented if `BlockSize` is
-/// bigger than `U0` and smaller than `U256`.
-///
-/// This trait relies on the hack suggested [here][0] to work around
-/// the long standing Rust issue regarding non-propagation of `where` bounds.
-///
-/// [0]: https://github.com/rust-lang/rust/issues/20671#issuecomment-1905186183
-pub trait SmallBlockSizeUser:
-    BlockSizeUser<BlockSize = <Self as SmallBlockSizeUser>::_BlockSize>
-{
-    /// Helper associated type equal to `<Self as BlockSizeUser>::BlockSize`.
-    type _BlockSize: BlockSizes;
-}
-
-impl<T: BlockSizeUser> SmallBlockSizeUser for T
-where
-    T::BlockSize: BlockSizes,
-{
-    type _BlockSize = T::BlockSize;
-}
-
 /// Types which use [`BlockBuffer`] functionality.
-pub trait BufferKindUser: SmallBlockSizeUser {
+pub trait BufferKindUser: BlockSizeUser<BlockSize: BlockSizes> {
     /// Block buffer kind over which type operates.
     type BufferKind: BufferKind;
 }
 
 /// Trait implemented by eager hashes which expose their block-level core.
-pub trait EagerHash: SmallBlockSizeUser + Digest + Clone {
+pub trait EagerHash: BlockSizeUser<BlockSize: BlockSizes> + Digest + Clone {
     /// Block-level core type of the hash.
     type Core: HashMarker
         + UpdateCore
         + FixedOutputCore
-        + SmallBlockSizeUser<_BlockSize = <Self as SmallBlockSizeUser>::_BlockSize>
-        + BufferKindUser<BufferKind = Eager>
+        + BufferKindUser<BlockSize = Self::BlockSize, BufferKind = Eager>
         + Default
         + Clone;
 }
 
 impl<T> EagerHash for T
 where
-    T: CoreProxy + SmallBlockSizeUser + Digest + Clone,
+    T: CoreProxy + BlockSizeUser<BlockSize: BlockSizes> + Digest + Clone,
     <T as CoreProxy>::Core: HashMarker
         + UpdateCore
         + FixedOutputCore
-        + SmallBlockSizeUser<_BlockSize = <T as SmallBlockSizeUser>::_BlockSize>
-        + BufferKindUser<BufferKind = Eager>
+        + BufferKindUser<BlockSize = T::BlockSize, BufferKind = Eager>
         + Default
         + Clone,
 {
