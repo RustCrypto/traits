@@ -64,7 +64,30 @@ pub trait SignerMut<S> {
     fn try_sign(&mut self, msg: &[u8]) -> Result<S, Error>;
 }
 
-/// Sign the given prehashed message `Digest` using `Self`.
+/// Sign a message by feeding it to a digest initialized by the signer.
+///
+/// In version 2, the caller passed a digest instance to `try_sign_digest`. In version 3,
+/// move the calls to `update` into a closure. The signer may call it more than once,
+/// so feed it the same complete message on every call and leave finalization to the signer.
+///
+/// ```
+/// use signature::{DigestSigner, Error, digest::Update};
+///
+/// fn sign_parts<D: Update, S>(
+///     signer: &impl DigestSigner<D, S>,
+///     parts: &[&[u8]],
+/// ) -> Result<S, Error> {
+///     signer.try_sign_digest(|digest| {
+///         for part in parts {
+///             digest.update(part);
+///         }
+///         Ok(())
+///     })
+/// }
+/// ```
+///
+/// If your protocol explicitly calls for signing a precomputed hash and the signer
+/// supports it, see [`PrehashSigner`](crate::hazmat::PrehashSigner).
 ///
 /// ## Notes
 ///
@@ -77,8 +100,8 @@ pub trait SignerMut<S> {
 /// of linear equations and therefore doing so would allow the attacker to trivially forge
 /// signatures.
 ///
-/// To prevent misuse which would potentially allow this to be possible, this API accepts a `Digest`
-/// instance, rather than a raw digest value.
+/// The signer controls digest initialization so it can include protocol-specific data
+/// before the callback supplies the message.
 ///
 /// [Fiat-Shamir heuristic]: https://en.wikipedia.org/wiki/Fiat%E2%80%93Shamir_heuristic
 #[cfg(feature = "digest")]
